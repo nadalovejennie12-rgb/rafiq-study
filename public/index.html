@@ -65,19 +65,10 @@ show=function(m){
  <p class="focus-note" style="margin-top:14px">سيُنشئ رفيقك خمس نقاط تعليمية وأسئلة مراجعة واختبارًا ختاميًا اعتمادًا على الدرس الذي اخترتِه.</p>
  </section></div>`;
 };
-async function launchLessonSession(){
+function launchLessonSession(){
  if(!selected.s||!selected.u||!selected.l){alert('اختاري المادة والوحدة والدرس أولًا.');return}
  document.body.classList.add('session-mode');
- app.innerHTML=`<div class="focus-screen"><div class="focus-top"><button class="focus-close" onclick="show('الجلسة التعليمية')">← رجوع</button><span>✦ ${esc(selected.l)}</span></div><section class="focus-card"><div class="focus-kicker">${esc(selected.s)} · ${esc(selected.u)}</div><h2>جارٍ إعداد النقطة الأولى…</h2><div class="focus-visual"><div><span class="symbol">✦</span> نجهّز شرحك وأسئلتك الآن</div></div><p class="focus-note" id="genStatus">نتحقق من الاتصال بخدمة الذكاء الاصطناعي…</p></section></div>`;
- try{
-  const response=await fetch('/.netlify/functions/study-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:selected.s,unit:selected.u,lesson:selected.l})});
-  const data=await response.json();
-  if(!response.ok) throw new Error(data.error||'تعذر توليد الجلسة.');
-  if(!Array.isArray(data.points)||!data.points.length) throw new Error('وصل رد غير مكتمل. حاولي مرة أخرى.');
-  renderAIGeneratedSession(data);
- }catch(err){
-  app.innerHTML=`<div class="focus-screen"><div class="focus-top"><button class="focus-close" onclick="show('الجلسة التعليمية')">← رجوع</button><span>✦ ${esc(selected.l)}</span></div><section class="focus-card"><h2>ما قدرنا نكمل التوليد</h2><p class="focus-note">${esc(err.message||'حدث خطأ غير متوقع.')}</p><div class="focus-actions"><button onclick="show('الجلسة التعليمية')">اختيار درس آخر</button><button class="next" onclick="launchLessonSession()">إعادة المحاولة</button></div></section></div>`;
- }
+ app.innerHTML=`<div class="focus-screen"><div class="focus-top"><button class="focus-close" onclick="show('الجلسة التعليمية')">← رجوع</button><span>✦ ${esc(selected.l)}</span></div><section class="focus-card focus-config"><div class="focus-kicker">${esc(selected.s)} · ${esc(selected.u)}</div><h2>جهّزي نقطة مذاكرتك 🌱</h2><p class="focus-note">هذه نسخة تعمل بدون مفتاح أو اشتراك. اكتبي فكرة من الدرس وإجابتها، وسيرتبها رفيقك في جلسة تفاعلية مع شرح ومثال وصوت.</p><label>عنوان الفكرة</label><input id="gTitle" value="${esc(selected.l)}" placeholder="عنوان الفكرة"><label>سؤال عن الدرس</label><textarea id="gQuestion" placeholder="مثلاً: ما المقصود بـ...؟"></textarea><label>الإجابة</label><textarea id="gAnswer" placeholder="اكتبي الإجابة من كتابك أو ملاحظاتك"></textarea><label>الشرح المبسط (اختياري)</label><textarea id="gExplain" placeholder="اشرحي الفكرة بكلماتك"></textarea><label>مثال (اختياري)</label><textarea id="gExample" placeholder="اكتبي مثالًا يساعدك على الفهم"></textarea><input id="gLesson" type="hidden" value="${esc(selected.l)}"><div class="focus-actions"><button class="next" onclick="beginGuided()">ابدئي الجلسة ←</button></div><p class="focus-note">ما تحتاجين تكتبين كل شيء؛ السؤال والإجابة يكفيان للبدء. لا تكتبي أي معلومات شخصية.</p></section></div>`;
 }
 let aiSession=null,aiPoint=0,aiStage=0;
 const aiStages=['سؤال الاسترجاع','الإجابة','الشرح','مثال','خطأ شائع','ماذا لو؟','تحقق سريع'];
