@@ -108,7 +108,7 @@ async function generateFlashcards(key, input) {
   if (mode === "manual") return { mode, cards: [] };
   const system = "أنت معلم سعودي للصف السادس. أنشئ بطاقات عربية دقيقة وقصيرة ومناسبة للعمر. أعد JSON صالحاً فقط.";
   const single = ["generate_answer_only","generate_from_question","generate_from_answer"].includes(mode);
-الوضع: ${mode}.
+  const user = `الدرس: ${ctx.lesson}، المادة: ${ctx.subject}، الوحدة: ${ctx.unit}.\nالوضع: ${mode}.
 ${mode === "silly_story" ? "أنشئ قصة طريفة آمنة تربط المفاهيم، ثم استخرج منها عشر بطاقات سؤال وجواب." : single ? "أنشئ بطاقة واحدة فقط." : "أنشئ 10 بطاقات مختلفة تماماً، بلا تكرار، كل بطاقة فيها front وback."}
 ${mode === "generate_question_only" ? "اجعل back سلسلة فارغة." : ""}
 ${mode === "generate_answer_only" || mode === "generate_from_question" ? "استخدم سؤال المستخدم التالي كسؤال البطاقة الوحيدة وأجب عنه: " + String(input.question || "").slice(0,700) : ""}
