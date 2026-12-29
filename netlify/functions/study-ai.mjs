@@ -14,7 +14,7 @@ function cors(request) {
 }
 function send(request, status, body) { return new Response(JSON.stringify(body), { status, headers: cors(request) }); }
 function parseJSON(text) {
-  const clean = String(text || "").trim().replace(/^\\uFEFF/, "").replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "");
+  const clean = String(text || "").trim().replace(/^\uFEFF/, "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   return JSON.parse(clean);
 }
 async function askLLM(key, messages, maxTokens = 6000, temperature = 0.35) {
