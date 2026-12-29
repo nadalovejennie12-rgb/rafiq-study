@@ -1,6 +1,7 @@
-const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "https://nadalovejennie12-rgb.github.io", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
 export default async (request) => {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return reply(405, { error: "طريقة الطلب غير مدعومة." });
   const key = process.env.OPENAI_API_KEY;
   if (!key) return reply(503, { error: "خدمة الذكاء الاصطناعي غير مهيأة بعد. يجب على ولي الأمر إضافة مفتاح الخدمة في إعدادات Netlify." });
