@@ -107,7 +107,7 @@ async function generateFlashcards(key, input) {
   const mode = ["generate_both","generate_question_only","generate_answer_only","generate_from_question","generate_from_answer","manual","silly_story"].includes(input.mode) ? input.mode : "generate_both";
   if (mode === "manual") return { mode, cards: [] };
   const system = "أنت معلم سعودي للصف السادس. أنشئ بطاقات عربية دقيقة وقصيرة ومناسبة للعمر. أعد JSON صالحاً فقط.";
-  const user = `الدرس: ${ctx.lesson}، المادة: ${ctx.subject}، الوحدة: ${ctx.unit}.
+  const single = ["generate_answer_only","generate_from_question","generate_from_answer"].includes(mode);
 الوضع: ${mode}.
 ${mode === "silly_story" ? "أنشئ قصة طريفة آمنة تربط المفاهيم، ثم استخرج منها عشر بطاقات سؤال وجواب." : single ? "أنشئ بطاقة واحدة فقط." : "أنشئ 10 بطاقات مختلفة تماماً، بلا تكرار، كل بطاقة فيها front وback."}
 ${mode === "generate_question_only" ? "اجعل back سلسلة فارغة." : ""}
@@ -174,7 +174,8 @@ export default async (request) => {
     else if(action==="flashcards") result=await generateFlashcards(key,input);
     else if(action==="quiz") result=await generateQuiz(key,input);
     else if(action==="chat") result=await chat(key,input);
-    else if(action==="feynman") result=await checkFeynman(key,input);\n    else if(action==="check_flashcard") result=await checkFlashcardAnswer(key,input);
+    else if(action==="feynman") result=await checkFeynman(key,input);
+    else if(action==="check_flashcard") result=await checkFlashcardAnswer(key,input);
     else return send(request,400,{error:"نوع طلب الذكاء الاصطناعي غير معروف."});
     return send(request,200,result);
   } catch(error) {
