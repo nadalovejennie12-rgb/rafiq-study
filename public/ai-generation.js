@@ -73,7 +73,7 @@
   }
   function showQuiz() {
     stopVoice(); state.qi=0; state.answered=false;
-    shell(`<section class="focus-card"><div class="focus-kicker">اختبار الدرس · ${state.quiz.length} أسئلة</div><h2>اختبري فهمك ✨</h2><p class="focus-note">كل إجابة صحيحة = 10 XP. اختاري الإجابة ثم اقرئي التفسير.</p><div id="rfaiQuizArea"></div><div class="rfai-actions"><button onclick="rfaiAppendQuiz()">+ أسئلة جديدة</button><button class="next" onclick="rfaiEndQuiz()">إنهاء الاختبار ←</button></div></section>`, "اختبار الدرس");
+    shell(`<section class="focus-card"><div class="focus-kicker">اختبار الدرس · ${state.quiz.length} أسئلة</div><h2>اختبري فهمك ✨</h2><p class="focus-note">كل إجابة صحيحة = 10 XP. اختاري الإجابة ثم اقرئي التفسير.</p><div id="rfaiQuizArea"></div><div class="rfai-actions"><button onclick='rfaiAppendQuiz("multiple_choice")'>اختيار من متعدد</button><button onclick='rfaiAppendQuiz("true_false")'>صح أو خطأ</button><button onclick='rfaiAppendQuiz("fill_blank")'>أكملي الفراغ</button><button onclick='rfaiAppendQuiz("matching")'>توصيل</button><button class="next" onclick="rfaiEndQuiz()">إنهاء الاختبار ←</button></div></section>`, "اختبار الدرس");
     drawQuiz();
   }
   function drawQuiz() {
@@ -121,8 +121,8 @@
     try { const r=await callAI({action:"quiz",type,difficulty,previousQuestions:[...state.used]}); const fresh=(r.questions||[]).filter(q=>!state.used.has(q.question)); fresh.forEach(q=>state.used.add(q.question));state.quiz.push(...fresh);return fresh.length; }
     catch(e){alert(e.message);return 0;}
   };
-  window.rfaiAppendQuiz = async () => {
-    try { const r=await callAI({action:"quiz",type:"multiple_choice",difficulty:"medium",previousQuestions:[...state.used]}); const fresh=(r.questions||[]).filter(q=>!state.used.has(q.question)); fresh.forEach(q=>state.used.add(q.question)); state.quiz.push(...fresh); if(fresh.length){state.qi=state.quiz.length-fresh.length;state.answered=false;drawQuiz();} else alert("لم تُنشأ أسئلة جديدة؛ حاولي مرة أخرى."); }
+  window.rfaiAppendQuiz = async (type="multiple_choice",difficulty="medium") => {
+    try { const r=await callAI({action:"quiz",type,difficulty,previousQuestions:[...state.used]}); const fresh=(r.questions||[]).filter(q=>!state.used.has(q.question)); fresh.forEach(q=>state.used.add(q.question)); state.quiz.push(...fresh); if(fresh.length){state.qi=state.quiz.length-fresh.length;state.answered=false;drawQuiz();} else alert("لم تُنشأ أسئلة جديدة؛ حاولي مرة أخرى."); }
     catch(e){alert(e.message);}
   };
   const css = document.createElement("style");
