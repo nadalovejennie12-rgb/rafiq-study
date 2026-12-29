@@ -65,10 +65,19 @@ show=function(m){
  <p class="focus-note" style="margin-top:14px">سيُنشئ رفيقك خمس نقاط تعليمية وأسئلة مراجعة واختبارًا ختاميًا اعتمادًا على الدرس الذي اخترتِه.</p>
  </section></div>`;
 };
-function launchLessonSession(){
+async function launchLessonSession(){
  if(!selected.s||!selected.u||!selected.l){alert('اختاري المادة والوحدة والدرس أولًا.');return}
  document.body.classList.add('session-mode');
- app.innerHTML=`<div class="focus-screen"><div class="focus-top"><button class="focus-close" onclick="show('الجلسة التعليمية')">← رجوع</button><span>✦ ${esc(selected.l)}</span></div><section class="focus-card focus-config"><div class="focus-kicker">${esc(selected.s)} · ${esc(selected.u)}</div><h2>جهّزي نقطة مذاكرتك 🌱</h2><p class="focus-note">هذه نسخة تعمل بدون مفتاح أو اشتراك. اكتبي فكرة من الدرس وإجابتها، وسيرتبها رفيقك في جلسة تفاعلية مع شرح ومثال وصوت.</p><label>عنوان الفكرة</label><input id="gTitle" value="${esc(selected.l)}" placeholder="عنوان الفكرة"><label>سؤال عن الدرس</label><textarea id="gQuestion" placeholder="مثلاً: ما المقصود بـ...؟"></textarea><label>الإجابة</label><textarea id="gAnswer" placeholder="اكتبي الإجابة من كتابك أو ملاحظاتك"></textarea><label>الشرح المبسط (اختياري)</label><textarea id="gExplain" placeholder="اشرحي الفكرة بكلماتك"></textarea><label>مثال (اختياري)</label><textarea id="gExample" placeholder="اكتبي مثالًا يساعدك على الفهم"></textarea><input id="gLesson" type="hidden" value="${esc(selected.l)}"><div class="focus-actions"><button class="next" onclick="beginGuided()">ابدئي الجلسة ←</button></div><p class="focus-note">ما تحتاجين تكتبين كل شيء؛ السؤال والإجابة يكفيان للبدء. لا تكتبي أي معلومات شخصية.</p></section></div>`;
+ app.innerHTML=`<div class="focus-screen"><div class="focus-top"><button class="focus-close" onclick="show('الجلسة التعليمية')">← رجوع</button><span>✦ ${esc(selected.l)}</span></div><section class="focus-card"><div class="focus-kicker">${esc(selected.s)} · ${esc(selected.u)}</div><h2>جارٍ إعداد النقطة الأولى…</h2><div class="focus-visual"><div><span class="symbol">✦</span> نجهّز شرحك وأسئلتك الآن</div></div><p class="focus-note" id="genStatus">نتحقق من الاتصال بخدمة الذكاء الاصطناعي…</p></section></div>`;
+ try{
+  const response=await fetch('/.netlify/functions/study-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:selected.s,unit:selected.u,lesson:selected.l})});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||'تعذر توليد الجلسة.');
+  if(!Array.isArray(data.points)||!data.points.length) throw new Error('وصل رد غير مكتمل. حاولي مرة أخرى.');
+  renderAIGeneratedSession(data);
+ }catch(err){
+  app.innerHTML=`<div class="focus-screen"><div class="focus-top"><button class="focus-close" onclick="show('الجلسة التعليمية')">← رجوع</button><span>✦ ${esc(selected.l)}</span></div><section class="focus-card"><h2>ما قدرنا نكمل التوليد</h2><p class="focus-note">${esc(err.message||'حدث خطأ غير متوقع.')}</p><div class="focus-actions"><button onclick="show('الجلسة التعليمية')">اختيار درس آخر</button><button class="next" onclick="launchLessonSession()">إعادة المحاولة</button></div></section></div>`;
+ }
 }
 let aiSession=null,aiPoint=0,aiStage=0;
 const aiStages=['سؤال الاسترجاع','الإجابة','الشرح','مثال','خطأ شائع','ماذا لو؟','تحقق سريع'];
@@ -179,6 +188,43 @@ async function sendRafiqChat(){
  try{const r=await fetch('/.netlify/functions/study-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,subject:selected.s,unit:selected.u,lesson:selected.l})});const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر الحصول على رد.');box.innerHTML+=`<p><b>رفيق:</b> ${esc(d.answer||'لم يصل رد.')}</p>`;}
  catch(e){box.innerHTML+=`<p class="muted">تعذر الرد: ${esc(e.message)}</p>`;}
  finally{btn.disabled=false;btn.textContent='إرسال';box.scrollTop=box.scrollHeight;}
+}
+</script>
+
+<style>
+.rf-entry{background:#151722;color:#f7f7ff;border-radius:24px;padding:20px;direction:rtl;min-height:65vh}.rf-entry button,.rf-entry input,.rf-entry select{background:#25283a;color:#fff;border:1px solid #454961;padding:14px;border-radius:14px;width:100%;margin:6px 0}.rf-entry .rf-main{background:#7061e8;border:0}.rf-entry .rf-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.rf-entry small{color:#b7b9d2}.rf-entry button:disabled{opacity:.5}
+</style>
+<script>
+const rfOriginalShow=show;
+let rfSource='curriculum';
+show=function(m){
+ if(m!=='الجلسة التعليمية'){rfOriginalShow(m);return}
+ mode=m;rfSource='curriculum';rfEntry();
+};
+function rfEntry(){
+ const units=Object.keys(subjects[selected.s]||{});
+ if(!units.includes(selected.u))selected.u=units[0]||'';
+ const lessons=subjects[selected.s]?.[selected.u]||[];
+ if(!lessons.includes(selected.l))selected.l=lessons[0]||'';
+ app.innerHTML=`<div class="rf-entry"><h2>🌱 الجلسة التعليمية</h2><p>اختاري طريقك، ورفيق المذاكرة يحضّر لك الجلسة.</p><div class="rf-choices"><button onclick="rfSource='curriculum';rfEntry()">📚 منهجي الدراسي<small><br>سادس ابتدائي · الفصل الأول</small></button><button onclick="rfSource='external';rfEntry()">🔍 درس خارجي<small><br>أي موضوع باسم الدرس فقط</small></button></div>${rfSource==='curriculum'?`<label>المادة</label><select onchange="selected.s=this.value;selected.u='';selected.l='';rfEntry()">${opts(Object.keys(subjects),selected.s)}</select><label>الوحدة</label><select onchange="selected.u=this.value;selected.l='';rfEntry()">${opts(units,selected.u)}</select><label>الدرس</label><select onchange="selected.l=this.value;rfEntry()">${opts(lessons,selected.l)}</select>${lessons.length?'':'<p>فهرس هذه المادة غير مكتمل بعد. يمكنك استخدام خيار الدرس الخارجي مؤقتاً.</p>'}`:`<label>اسم الدرس فقط</label><input id="rfExternal" placeholder="مثال: الجهاز العصبي عند الإنسان">`}<button class="rf-main" onclick="rfPrepare()" ${rfSource==='curriculum'&&!lessons.length?'disabled':''}>ابدأ الجلسة التعليمية ←</button><p id="rfStatus" role="status"><small>هذه واجهة أولية. البحث والتوليد التلقائي يحتاجان خدمة خلفية متصلة.</small></p></div>`;
+}
+async function rfPrepare(){
+ const lesson=rfSource==='external'?document.getElementById('rfExternal').value.trim():selected.l;
+ const status=document.getElementById('rfStatus');
+ if(!lesson){status.textContent='اكتبي اسم الدرس أولاً.';return}
+ status.textContent='جارٍ إعداد الدرس: '+lesson;
+ try{
+  const apiBase=location.hostname==='nadalovejennie12-rgb.github.io'?'https://rafiq-study-zird.netlify.app':'';
+  let response;
+  try { response=await fetch(apiBase+'/.netlify/functions/study-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lesson,subject:rfSource==='curriculum'?selected.s:'درس خارجي',unit:rfSource==='curriculum'?selected.u:'عام'}),signal:AbortSignal.timeout(30000)}); } catch(err) { throw Error('تعذر الاتصال بخدمة الدروس. افتحي نسخة Netlify أو تحققي من إعدادات الاتصال بين الموقعين.'); }
+  const raw=await response.text();
+  let data;
+  try { data=JSON.parse(raw); } catch(err) { throw Error('خدمة الدروس أعادت استجابة غير صالحة (HTTP '+response.status+').'); }
+  if(!response.ok)throw Error(data.error||'تعذر إعداد الدرس.');
+  if(!Array.isArray(data.points)||!data.points.length)throw Error('لم يصل محتوى تعليمي صالح.');
+  if(rfSource==='external'){selected.s='درس خارجي';selected.u='عام';selected.l=lesson;}
+  document.body.classList.add('session-mode');renderAIGeneratedSession(data);
+ }catch(e){status.textContent=e.message+' لن نطلب منك كتابة الإجابات أو الشرح.'}
 }
 </script>
 </html>
