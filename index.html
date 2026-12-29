@@ -214,8 +214,12 @@ async function rfPrepare(){
  if(!lesson){status.textContent='اكتبي اسم الدرس أولاً.';return}
  status.textContent='جارٍ إعداد الدرس: '+lesson;
  try{
-  const response=await fetch('/.netlify/functions/study-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lesson,subject:rfSource==='curriculum'?selected.s:'درس خارجي',unit:rfSource==='curriculum'?selected.u:'عام'})});
-  const data=await response.json();
+  const apiBase=location.hostname==='nadalovejennie12-rgb.github.io'?'https://rafiq-study-zird.netlify.app':'';
+  let response;
+  try { response=await fetch(apiBase+'/.netlify/functions/study-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lesson,subject:rfSource==='curriculum'?selected.s:'درس خارجي',unit:rfSource==='curriculum'?selected.u:'عام'}),signal:AbortSignal.timeout(30000)}); } catch(err) { throw Error('تعذر الاتصال بخدمة الدروس. افتحي نسخة Netlify أو تحققي من إعدادات الاتصال بين الموقعين.'); }
+  const raw=await response.text();
+  let data;
+  try { data=JSON.parse(raw); } catch(err) { throw Error('خدمة الدروس أعادت استجابة غير صالحة (HTTP '+response.status+').'); }
   if(!response.ok)throw Error(data.error||'تعذر إعداد الدرس.');
   if(!Array.isArray(data.points)||!data.points.length)throw Error('لم يصل محتوى تعليمي صالح.');
   if(rfSource==='external'){selected.s='درس خارجي';selected.u='عام';selected.l=lesson;}
