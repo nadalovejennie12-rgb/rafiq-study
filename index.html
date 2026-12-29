@@ -190,4 +190,36 @@ async function sendRafiqChat(){
  finally{btn.disabled=false;btn.textContent='إرسال';box.scrollTop=box.scrollHeight;}
 }
 </script>
+
+<style>
+.rf-entry{background:#151722;color:#f7f7ff;border-radius:24px;padding:20px;direction:rtl;min-height:65vh}.rf-entry button,.rf-entry input,.rf-entry select{background:#25283a;color:#fff;border:1px solid #454961;padding:14px;border-radius:14px;width:100%;margin:6px 0}.rf-entry .rf-main{background:#7061e8;border:0}.rf-entry .rf-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.rf-entry small{color:#b7b9d2}.rf-entry button:disabled{opacity:.5}
+</style>
+<script>
+const rfOriginalShow=show;
+let rfSource='curriculum';
+show=function(m){
+ if(m!=='الجلسة التعليمية'){rfOriginalShow(m);return}
+ mode=m;rfSource='curriculum';rfEntry();
+};
+function rfEntry(){
+ const units=Object.keys(subjects[selected.s]||{});
+ if(!units.includes(selected.u))selected.u=units[0]||'';
+ const lessons=subjects[selected.s]?.[selected.u]||[];
+ if(!lessons.includes(selected.l))selected.l=lessons[0]||'';
+ app.innerHTML=`<div class="rf-entry"><h2>🌱 الجلسة التعليمية</h2><p>اختاري طريقك، ورفيق المذاكرة يحضّر لك الجلسة.</p><div class="rf-choices"><button onclick="rfSource='curriculum';rfEntry()">📚 منهجي الدراسي<small><br>سادس ابتدائي · الفصل الأول</small></button><button onclick="rfSource='external';rfEntry()">🔍 درس خارجي<small><br>أي موضوع باسم الدرس فقط</small></button></div>${rfSource==='curriculum'?`<label>المادة</label><select onchange="selected.s=this.value;selected.u='';selected.l='';rfEntry()">${opts(Object.keys(subjects),selected.s)}</select><label>الوحدة</label><select onchange="selected.u=this.value;selected.l='';rfEntry()">${opts(units,selected.u)}</select><label>الدرس</label><select onchange="selected.l=this.value;rfEntry()">${opts(lessons,selected.l)}</select>${lessons.length?'':'<p>فهرس هذه المادة غير مكتمل بعد. يمكنك استخدام خيار الدرس الخارجي مؤقتاً.</p>'}`:`<label>اسم الدرس فقط</label><input id="rfExternal" placeholder="مثال: الجهاز العصبي عند الإنسان">`}<button class="rf-main" onclick="rfPrepare()" ${rfSource==='curriculum'&&!lessons.length?'disabled':''}>ابدأ الجلسة التعليمية ←</button><p id="rfStatus" role="status"><small>هذه واجهة أولية. البحث والتوليد التلقائي يحتاجان خدمة خلفية متصلة.</small></p></div>`;
+}
+async function rfPrepare(){
+ const lesson=rfSource==='external'?document.getElementById('rfExternal').value.trim():selected.l;
+ const status=document.getElementById('rfStatus');
+ if(!lesson){status.textContent='اكتبي اسم الدرس أولاً.';return}
+ status.textContent='جارٍ طلب إعداد الدرس: '+lesson;
+ try{
+  const response=await fetch('/.netlify/functions/prepare-lesson',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lesson,subject:rfSource==='curriculum'?selected.s:null,unit:rfSource==='curriculum'?selected.u:null,source:rfSource})});
+  if(!response.ok)throw Error('خدمة إعداد الدروس غير متاحة أو لم تُضبط بعد.');
+  const data=await response.json();
+  if(!Array.isArray(data.pages)||!data.pages.length)throw Error('لم يصل محتوى تعليمي صالح.');
+  status.textContent='تم تجهيز المحتوى، لكن ربط العرض الكامل يحتاج المرحلة التالية.';
+ }catch(e){status.textContent=e.message+' لن نطلب منك كتابة الإجابات أو الشرح.'}
+}
+</script>
 </html>
