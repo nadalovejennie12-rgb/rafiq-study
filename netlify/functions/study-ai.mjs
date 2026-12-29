@@ -109,7 +109,7 @@ async function generateFlashcards(key, input) {
   const system = "أنت معلم سعودي للصف السادس. أنشئ بطاقات عربية دقيقة وقصيرة ومناسبة للعمر. أعد JSON صالحاً فقط.";
   const user = `الدرس: ${ctx.lesson}، المادة: ${ctx.subject}، الوحدة: ${ctx.unit}.
 الوضع: ${mode}.
-${mode === "silly_story" ? "أنشئ قصة طريفة آمنة تربط المفاهيم، ثم استخرج منها عشر بطاقات سؤال وجواب." : "أنشئ 10 بطاقات مختلفة تماماً، بلا تكرار، كل بطاقة فيها front وback."}
+${mode === "silly_story" ? "أنشئ قصة طريفة آمنة تربط المفاهيم، ثم استخرج منها عشر بطاقات سؤال وجواب." : single ? "أنشئ بطاقة واحدة فقط." : "أنشئ 10 بطاقات مختلفة تماماً، بلا تكرار، كل بطاقة فيها front وback."}
 ${mode === "generate_question_only" ? "اجعل back سلسلة فارغة." : ""}
 ${mode === "generate_answer_only" || mode === "generate_from_question" ? "استخدم سؤال المستخدم التالي كسؤال البطاقة الوحيدة وأجب عنه: " + String(input.question || "").slice(0,700) : ""}
 ${mode === "generate_from_answer" ? "استخدم الإجابة التالية لتكوين سؤال دقيق لها: " + String(input.answer || "").slice(0,700) : ""}
@@ -145,6 +145,14 @@ async function chat(key, input) {
   if(!response.ok) throw new Error(response.status===429?"وصلت الخدمة إلى حد الاستخدام.":"تعذر الحصول على رد من الذكاء الاصطناعي.");
   return {answer:data.choices?.[0]?.message?.content||"لم يصل رد واضح."};
 }
+async function checkFlashcardAnswer(key,input) {
+  const question=String(input.question||"").trim().slice(0,800), answer=String(input.answer||"").trim().slice(0,1200);
+  if(!question || !answer) throw new Error("أدخلي السؤال والإجابة أولاً.");
+  return await askLLM(key,[
+    {role:"system",content:"أنت معلم صف سادس. قيّم إجابة الطالبة بحسب المعنى لا التطابق الحرفي، وتسامح مع اختلاف الصياغة والأخطاء الإملائية البسيطة. أعد JSON صالحاً فقط."},
+    {role:"user",content:`السؤال: ${question}\nالإجابة التي كتبتها الطالبة: ${answer}\nأعد {"correct":true,"feedback":"...","modelAnswer":"...","missingIdea":"..."} واعتبر الإجابة صحيحة إذا أدت المعنى المطلوب.`}
+  ],1000,0.15);
+}
 async function checkFeynman(key,input) {
   const ctx=lessonContext(input), explanation=String(input.explanation||"").trim().slice(0,5000);
   if(!explanation) throw new Error("اكتبي شرحك أولاً.");
@@ -166,7 +174,7 @@ export default async (request) => {
     else if(action==="flashcards") result=await generateFlashcards(key,input);
     else if(action==="quiz") result=await generateQuiz(key,input);
     else if(action==="chat") result=await chat(key,input);
-    else if(action==="feynman") result=await checkFeynman(key,input);
+    else if(action==="feynman") result=await checkFeynman(key,input);\n    else if(action==="check_flashcard") result=await checkFlashcardAnswer(key,input);
     else return send(request,400,{error:"نوع طلب الذكاء الاصطناعي غير معروف."});
     return send(request,200,result);
   } catch(error) {
