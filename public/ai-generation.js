@@ -1,6 +1,7 @@
 /* Rafiq Study AI generation layer — preserves the existing app shell. */
 (() => {
-  const API = "/.netlify/functions/study-ai";
+  const API_BASE = location.hostname === "nadalovejennie12-rgb.github.io" ? "https://rafiq-study-zird.netlify.app" : "";
+  const API = API_BASE + "/.netlify/functions/study-ai";
   const state = { points: [], point: 0, scene: 0, playing: false, utterance: null, quiz: [], qi: 0, score: 0, answered: false, cards: [], ci: 0, flipped: false, used: new Set(), feynman: null };
   const $ = (id) => document.getElementById(id);
   const escAI = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -31,6 +32,7 @@
         if (!Array.isArray(p.scenes) || p.scenes.length !== 15) throw new Error("النقطة " + n + " لم تكتمل. أعيدي المحاولة.");
         state.points.push(p); state.quiz.push(...(p.quiz||[]));
       }
+      state.quiz.forEach(q=>state.used.add(q.question));
       showScene();
     } catch(e) {
       shell(`<section class="focus-card"><h2>ما قدرنا نكمل التوليد</h2><p class="focus-note">${escAI(e.message)}</p><div class="focus-actions"><button onclick="show('الجلسة التعليمية')">رجوع</button><button class="next" onclick="launchLessonSession()">إعادة المحاولة</button></div></section>`, selected.l);
@@ -42,11 +44,11 @@
     return `<div class="rfai-board"><div class="rfai-board-type">${escAI(s.visualType||"diagram")}</div>${items||'<div class="rfai-element">الفكرة الأساسية</div>'}</div>`;
   }
   function showScene() {
-    stopVoice(); const s=scene(), p=state.points[state.point];
+    const s=scene(), p=state.points[state.point];
     shell(`<div class="focus-track">${state.points.map((_,i)=>`<i class="${i<=state.point?'on':''}"></i>`).join("")}</div>
       <section class="focus-card rfai-card"><div class="focus-kicker">النقطة ${state.point+1} من 5 · المشهد ${state.scene+1} من 15</div><h2>${escAI(p.pointTitle)}</h2>
       ${visualMarkup(s)}<div class="rfai-subtitle" id="rfaiSubtitle">${escAI(s.subtitle||s.narration)}</div>
-      <div class="rfai-actions"><button onclick="rfaiPrev()">السابق</button><button onclick="rfaiPlay()">▶ تشغيل</button><button onclick="rfaiPause()">Ⅱ إيقاف</button><button onclick="rfaiReplay()">↻ إعادة</button><button class="next" onclick="rfaiNext()">التالي ←</button></div>
+      <div class="rfai-actions"><button onclick="rfaiPrev()">السابق</button><button onclick="rfaiPlay()">▶ تشغيل</button><button onclick="rfaiPause()">Ⅱ إيقاف</button><button onclick="rfaiReplay()">↻ إعادة</button><button onclick="rfaiFullscreen()">⛶ ملء الشاشة</button><button class="next" onclick="rfaiNext()">التالي ←</button></div>
       <div class="focus-note">المدة الإرشادية: ${s.durationSeconds||10} ثوانٍ · الصوت العربي من المتصفح</div></section>
       <div class="rfai-chat"><input id="rfaiChatInput" placeholder="اسألي رفيقك أي سؤال…"><button onclick="rfaiChat()">إرسال</button></div><div id="rfaiChatReply" class="focus-note"></div>`, selected.l);
   }
@@ -59,6 +61,7 @@
   window.rfaiPlay = () => { state.playing=true; if(!speakCurrent(true)) setTimeout(()=>{if(state.playing)advance()}, (scene()?.durationSeconds||10)*1000); };
   window.rfaiPause = () => { state.playing=false; if("speechSynthesis" in window) speechSynthesis.pause(); };
   window.rfaiReplay = () => { stopVoice(); state.playing=true; if(!speakCurrent(true)) setTimeout(()=>{if(state.playing)advance()}, (scene()?.durationSeconds||10)*1000); };
+  window.rfaiFullscreen = () => { const board=document.querySelector(".rfai-board"); if(board?.requestFullscreen) board.requestFullscreen(); };
   window.rfaiNext = () => { stopVoice(); advance(); };
   window.rfaiPrev = () => { stopVoice(); if(state.scene>0)state.scene--; else if(state.point>0){state.point--;state.scene=14;} showScene(); };
   function advance() {
@@ -70,12 +73,12 @@
   }
   function showQuiz() {
     stopVoice(); state.qi=0; state.answered=false;
-    shell(`<section class="focus-card"><div class="focus-kicker">اختبار الدرس · ${state.quiz.length} أسئلة</div><h2>اختبري فهمك ✨</h2><p class="focus-note">كل إجابة صحيحة = 10 XP. اختاري الإجابة ثم اقرئي التفسير.</p><div id="rfaiQuizArea"></div><button class="next" onclick="rfaiEndQuiz()">إنهاء الاختبار ←</button></section>`, "اختبار الدرس");
+    shell(`<section class="focus-card"><div class="focus-kicker">اختبار الدرس · ${state.quiz.length} أسئلة</div><h2>اختبري فهمك ✨</h2><p class="focus-note">كل إجابة صحيحة = 10 XP. اختاري الإجابة ثم اقرئي التفسير.</p><div id="rfaiQuizArea"></div><div class="rfai-actions"><button onclick="rfaiAppendQuiz()">+ أسئلة جديدة</button><button class="next" onclick="rfaiEndQuiz()">إنهاء الاختبار ←</button></div></section>`, "اختبار الدرس");
     drawQuiz();
   }
   function drawQuiz() {
     const q=state.quiz[state.qi]; const box=$("rfaiQuizArea"); if(!box)return;
-    if(!q){box.innerHTML='<p>انتهت الأسئلة المتاحة.</p>';return;}
+    if(!q){box.innerHTML='<p>انتهت الأسئلة المتاحة.</p><button class="next" onclick="rfaiAppendQuiz()">ولّدي 5 أسئلة جديدة ←</button>';return;}
     box.innerHTML=`<p class="focus-kicker">السؤال ${state.qi+1} من ${state.quiz.length}</p><h3>${escAI(q.question)}</h3>${q.options.map((o,i)=>`<button class="rfai-option" ${state.answered?'disabled':''} onclick="rfaiAnswer(${i})">${escAI(o)}</button>`).join("")}<div id="rfaiQuizExplain" class="focus-note"></div>${state.answered?'<button class="next" onclick="rfaiQuizNext()">السؤال التالي ←</button>':''}`;
   }
   window.rfaiAnswer = (i) => {
@@ -117,6 +120,10 @@
   window.rfaiMoreQuiz = async (type="multiple_choice",difficulty="medium") => {
     try { const r=await callAI({action:"quiz",type,difficulty,previousQuestions:[...state.used]}); const fresh=(r.questions||[]).filter(q=>!state.used.has(q.question)); fresh.forEach(q=>state.used.add(q.question));state.quiz.push(...fresh);return fresh.length; }
     catch(e){alert(e.message);return 0;}
+  };
+  window.rfaiAppendQuiz = async () => {
+    try { const r=await callAI({action:"quiz",type:"multiple_choice",difficulty:"medium",previousQuestions:[...state.used]}); const fresh=(r.questions||[]).filter(q=>!state.used.has(q.question)); fresh.forEach(q=>state.used.add(q.question)); state.quiz.push(...fresh); if(fresh.length){state.qi=state.quiz.length-fresh.length;state.answered=false;drawQuiz();} else alert("لم تُنشأ أسئلة جديدة؛ حاولي مرة أخرى."); }
+    catch(e){alert(e.message);}
   };
   const css = document.createElement("style");
   css.textContent = `
