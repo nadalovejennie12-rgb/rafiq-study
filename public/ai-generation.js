@@ -2,7 +2,7 @@
 (() => {
   const API_BASE = location.hostname === "nadalovejennie12-rgb.github.io" ? "https://rafiq-study-zird.netlify.app" : "";
   const API = API_BASE + "/.netlify/functions/study-ai";
-  const state = { points: [], point: 0, scene: 0, playing: false, utterance: null, quiz: [], qi: 0, score: 0, answered: false, cards: [], ci: 0, flipped: false, used: new Set(), feynman: null };
+  const state = { points: [], point: 0, scene: 0, playing: false, utterance: null, quiz: [], qi: 0, score: 0, answered: false, cards: [], ci: 0, flipped: false, used: new Set(), feynman: null, cardMode: "generate_both" };
   const $ = (id) => document.getElementById(id);
   const escAI = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
   const context = () => ({ subject: selected.s, unit: selected.u, lesson: selected.l });
@@ -98,11 +98,15 @@
       out.innerHTML=`<h2>${Math.max(0,Math.min(100,Number(r.score)||0))}/100</h2><p>${escAI(r.feedback)}</p><b>نقاط صحيحة</b><ul>${(r.correctPoints||[]).map(x=>'<li>'+escAI(x)+'</li>').join("")}</ul><b>نقاط تحتاج إضافة</b><ul>${(r.missingPoints||[]).map(x=>'<li>'+escAI(x)+'</li>').join("")}</ul><button class="next" onclick="rfaiGenerateCards()">انتقلي إلى البطاقات ←</button>`;
     } catch(e){out.textContent=e.message;}
   };
-  window.rfaiGenerateCards = async () => {
+  window.rfaiGenerateCards = async (mode="generate_both",extra={}) => {
+    state.cardMode=mode;
     shell('<section class="focus-card"><h2>نجهّز بطاقات المراجعة…</h2></section>',"البطاقات");
-    try { const r=await callAI({action:"flashcards",mode:"generate_both"}); state.cards=r.cards||[];state.ci=0;state.flipped=false;showCard(); }
-    catch(e){shell(`<section class="focus-card"><h2>تعذر إنشاء البطاقات</h2><p>${escAI(e.message)}</p><button class="next" onclick="rfaiGenerateCards()">إعادة المحاولة</button></section>`,"البطاقات");}
+    try { const r=mode==="manual"?{cards:[{front:extra.question||"",back:extra.answer||"",point:1}]}:await callAI({action:"flashcards",mode,...extra}); state.cards=r.cards||[];state.ci=0;state.flipped=false;showCard(); }
+    catch(e){shell('<section class="focus-card"><h2>تعذر إنشاء البطاقات</h2><p>'+escAI(e.message)+'</p><button class="next" onclick="rfaiGenerateCards()">إعادة المحاولة</button></section>',"البطاقات");}
   };
+  window.rfaiPromptCardMode=(mode)=>{const label=mode==="generate_from_answer"?"اكتبي الإجابة التي تريدين سؤالاً عنها":"اكتبي السؤال الذي تريدين إجابته";const value=prompt(label);if(!value)return;rfaiGenerateCards(mode,mode==="generate_from_answer"?{answer:value}:{question:value});};
+  window.rfaiManualCard=()=>{const question=prompt("اكتبي السؤال");if(!question)return;const answer=prompt("اكتبي الإجابة");if(answer)rfaiGenerateCards("manual",{question,answer});};
+  window.rfaiCheckCardAnswer=async()=>{const c=state.cards[state.ci],answer=$("rfaiCardAnswer")?.value.trim(),out=$("rfaiCardFeedback");if(!answer||!out)return;out.textContent="جارٍ فحص الإجابة بحسب معناها…";try{const r=await callAI({action:"check_flashcard",question:c.front,answer});out.textContent=(r.correct?"إجابة صحيحة! ":"")+(r.feedback||"")+(r.modelAnswer?" الإجابة النموذجية: "+r.modelAnswer:"");if(r.modelAnswer)c.back=r.modelAnswer;}catch(e){out.textContent=e.message;}};
   function showCard() {
     const c=state.cards[state.ci]; if(!c){shell('<section class="focus-card"><h2>انتهت البطاقات!</h2><p>أحسنتِ إكمال جلسة الدرس.</p><button class="next" onclick="rfaiExit()">إنهاء</button></section>',"مراجعة البطاقات");return;}
     shell(`<section class="focus-card"><div class="focus-kicker">بطاقة ${state.ci+1} من ${state.cards.length}</div><div class="rfai-flash" onclick="rfaiFlip()">${escAI(state.flipped?c.back:c.front)}</div><button onclick="rfaiFlip()">إظهار ${state.flipped?"السؤال":"الإجابة"}</button><div class="rfai-actions"><button onclick="rfaiRate('Forgot')">نسيت</button><button onclick="rfaiRate('Hard')">صعبة</button><button onclick="rfaiRate('Good')">جيدة</button><button class="next" onclick="rfaiRate('Easy')">سهلة</button></div><p class="focus-note">تُحفظ درجة المراجعة محلياً لمساعدتك على تكرار البطاقات لاحقاً.</p></section>`,"مراجعة البطاقات");
